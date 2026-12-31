@@ -28,6 +28,9 @@
 #include <unordered_set>
 #include <utility>
 #include <vector>
+#if defined(__EMSCRIPTEN__)
+#include <malloc.h>
+#endif
 #if defined(_WIN32)
 #ifndef NOMINMAX
 #define NOMINMAX

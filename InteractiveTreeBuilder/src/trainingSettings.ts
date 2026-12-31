@@ -4,7 +4,7 @@ export const DEFAULT_TRAINING_SETTINGS = {
   regression_equivalent_points: false, regression_continuous_kmeans: false, regression_kmeans_min_depth: 2,
   xgboost_max_depth: 2, xgboost_estimators: 125,
   lambda_reg: .005, depth_budget: 5, rashomon_mult: .01, second_rashomon_mult: .01,
-  runtime_limit_seconds: 600, memory_limit_mb: 10000, proxy_mode: 'binarized',
+  runtime_limit_seconds: 600, memory_limit_mb: import.meta.env?.VITE_BROWSER_ENGINE === '1' ? -1 : 10000, proxy_mode: 'binarized',
   allow_abstain: false, abstain_cost: .1,
   lookahead_k: 1, multiplier_step_size: .0025, refinement_width: 1,
   max_refinement_rounds: -1, max_number_thresholds_per_feature: -1,
@@ -30,6 +30,7 @@ export function thresholdIds(text: string): number[] {
 }
 
 export function trainingSettingsError(s: TrainingSettings): string | undefined {
+  if (import.meta.env?.VITE_BROWSER_ENGINE === '1' && s.memory_limit_mb > 16384) return 'The browser engine supports up to 16384 MB; use -1 for no search limit.';
   if (!['classification', 'regression', 'logistic'].includes(s.task)) return 'Choose classification, regression or logistic loss.';
   if (Object.values(s).some(value => typeof value === 'number' && !Number.isFinite(value))) return 'Fill in all numeric settings.';
   if (s.task === 'logistic' && (s.allow_abstain || s.leaf_logit_clip <= 0 || s.newton_tol <= 0 || !Number.isInteger(s.newton_max_iter) || s.newton_max_iter < 1)) return 'Logistic loss requires positive optimizer settings and no abstention.';
