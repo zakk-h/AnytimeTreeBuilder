@@ -52,8 +52,12 @@ repository's pinned XGBoost 3.1.3 sources and the same native session and query
 implementations as the desktop application.
 
 The `Browser edition` GitHub Actions workflow builds and tests the website.
-Its manual `publish` option deploys it to GitHub Pages; first select **GitHub
-Actions** as the repository's Pages source in Settings → Pages.
+The `Publish browser website` workflow publishes its successful main-branch
+packages to GitHub Pages. It can also publish an existing successful build
+without rebuilding the engines. First select **GitHub Actions** as the
+repository's Pages source in Settings → Pages; this one-time setting requires
+repository administration access. Later successful main-branch builds publish
+automatically.
 
 For a local preview, run `python3 -m http.server 8000 --directory dist/browser`
 and open `http://localhost:8000/`. This command is only for developers previewing
