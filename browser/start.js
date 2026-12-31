@@ -10,9 +10,9 @@
     await navigator.serviceWorker.ready;
     if (globalThis.crossOriginIsolated && typeof SharedArrayBuffer !== 'undefined') {
       sessionStorage.removeItem(key);
-      const studio = new URL('./studio.html', location.href);
-      studio.search = location.search;
-      location.replace(studio);
+      const main = new URL('./main.html', location.href);
+      main.search = location.search;
+      location.replace(main);
       return;
     }
     if (sessionStorage.getItem(key)) throw new Error('Your browser could not enable local training. Try a current browser with cookies and service workers allowed for this site.');

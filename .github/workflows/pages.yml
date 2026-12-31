@@ -1,9 +1,6 @@
 name: Publish browser website
 
 on:
-  push:
-    branches: [main]
-    paths: [.github/workflows/pages.yml]
   workflow_run:
     workflows: [Browser edition]
     branches: [main]
@@ -67,7 +64,7 @@ jobs:
         run: |
           unzip -q package/ArborExplorer-browser.zip -d site
           test -f site/browser/index.html
-          test -f site/browser/studio.html
+          test -f site/browser/main.html
           test -f site/browser/arbor-browser.wasm
           test -f site/browser/memory64/arbor-browser.wasm
       - uses: actions/upload-pages-artifact@v3

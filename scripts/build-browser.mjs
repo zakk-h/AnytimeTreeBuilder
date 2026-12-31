@@ -33,7 +33,11 @@ run('npm', ['run', 'build', '--', '--outDir', '../build/browser-ui', '--emptyOut
 run(process.execPath, [join(root, 'scripts', 'frontend-notices.mjs')]);
 rmSync(output, { recursive: true, force: true });
 mkdirSync(output, { recursive: true });
-cpSync(join(root, 'build', 'browser-ui', 'index.html'), join(output, 'studio.html'));
+// A fresh direct link needs the same isolation setup as the bare site URL.
+const main = readFileSync(join(root, 'build', 'browser-ui', 'index.html'), 'utf8');
+if (!main.includes('<head>')) throw new Error('The built UI is missing its head element');
+const bootstrap = '<script>if(!globalThis.crossOriginIsolated){const start=new URL("./index.html",location.href);start.search=location.search;location.replace(start);}</script>';
+writeFileSync(join(output, 'main.html'), main.replace('<head>', `<head>${bootstrap}`));
 for (const file of readdirSync(build)) if (/^arbor-browser\.(js|wasm|worker\.js)$/.test(file)) cpSync(join(build, file), join(output, file));
 mkdirSync(join(output, 'memory64'));
 for (const file of readdirSync(`${build}64`)) if (/^arbor-browser\.(js|wasm|worker\.js)$/.test(file)) cpSync(join(`${build}64`, file), join(output, 'memory64', file));

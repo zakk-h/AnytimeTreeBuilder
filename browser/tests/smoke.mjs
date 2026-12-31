@@ -37,7 +37,7 @@ try {
       page.on('request', req => network.push(req.url()));
       page.on('console', message => { if (message.type() === 'error') console.error(`${name}: ${message.text()}`); });
       await page.goto(startURL);
-      await page.waitForURL(/\/studio\.html/, { timeout: 90000 });
+      await page.waitForURL(/\/main\.html/, { timeout: 90000 });
       assert.equal(await page.evaluate(() => crossOriginIsolated), true);
       console.log(`${name}: start page, asset cache, subdirectory isolation passed`);
 
@@ -123,11 +123,21 @@ try {
       assert.deepEqual(errors, []);
       console.log(`${name}: CSV upload and completion through UI passed; no API or external requests`);
 
+      const directContext = await browser.newContext();
+      const direct = await directContext.newPage();
+      await direct.goto(new URL(`main.html${forced32 ? '?memory=32' : ''}`, base).href);
+      await direct.waitForFunction(() => crossOriginIsolated, null, { timeout: 90000 });
+      await direct.waitForURL(/\/main\.html/, { timeout: 30000 });
+      await direct.getByRole('button', { name: 'Upload', exact: true }).click();
+      await direct.getByRole('menuitem', { name: /Upload dataset/ }).click({ timeout: 60000 });
+      console.log(`${name}: fresh direct main.html link completes browser setup`);
+      await directContext.close();
+
       // A fresh tab gets a separate engine, including when all network is off.
       await context.setOffline(true);
       const offline = await context.newPage();
       await offline.goto(startURL);
-      await offline.waitForURL(/\/studio\.html/, { timeout: 30000 });
+      await offline.waitForURL(/\/main\.html/, { timeout: 30000 });
       await offline.getByRole('button', { name: 'Upload', exact: true }).click();
       await offline.getByRole('menuitem', { name: /Upload dataset/ }).click({ timeout: 60000 });
       assert.equal(await offline.locator('.live-file input').count(), 1);
