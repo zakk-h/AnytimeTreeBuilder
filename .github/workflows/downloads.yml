@@ -84,13 +84,8 @@ jobs:
             const repo = context.repo;
             const tag = 'desktop-latest';
             const sha = process.env.SOURCE_SHA;
-            try {
-              await github.rest.git.getRef({ ...repo, ref: `tags/${tag}` });
-              await github.rest.git.updateRef({ ...repo, ref: `tags/${tag}`, sha, force: true });
-            } catch (error) {
-              if (error.status !== 404) throw error;
-              await github.rest.git.createRef({ ...repo, ref: `refs/tags/${tag}`, sha });
-            }
+            // This fixed tag is the download channel. Release notes link to
+            // each build's actual source commit; publishing never moves tags.
             const details = {
               ...repo, tag_name: tag, target_commitish: sha,
               name: 'ArborExplorer desktop applications',
