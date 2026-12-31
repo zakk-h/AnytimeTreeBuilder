@@ -1,0 +1,116 @@
+name: Publish desktop downloads
+
+on:
+  push:
+    branches: [main]
+    paths: [.github/workflows/downloads.yml]
+  workflow_run:
+    workflows: [Desktop applications]
+    branches: [main]
+    types: [completed]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: desktop-downloads
+  cancel-in-progress: false
+
+jobs:
+  publish:
+    if: github.event_name != 'workflow_run' || github.event.workflow_run.conclusion == 'success'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    permissions:
+      actions: read
+      contents: write
+    steps:
+      - name: Select the latest tested desktop build
+        id: source
+        uses: actions/github-script@v7
+        with:
+          script: |
+            const repo = context.repo;
+            // Always select the newest successful build, even when an older
+            // run finishes later and triggers this workflow out of order.
+            const runs = await github.paginate(github.rest.actions.listWorkflowRuns, {
+              ...repo, workflow_id: 'desktop.yml', branch: 'main', event: 'push',
+              status: 'completed', per_page: 100,
+            });
+            const run = runs.find(run => run.conclusion === 'success');
+            if (!run || run.path !== '.github/workflows/desktop.yml' ||
+                run.repository.full_name !== `${repo.owner}/${repo.repo}` ||
+                run.head_repository.full_name !== `${repo.owner}/${repo.repo}`) {
+              throw new Error('No successful desktop push build from this repository’s main branch');
+            }
+            core.setOutput('run_id', String(run.id));
+            core.setOutput('sha', run.head_sha);
+            core.setOutput('url', run.html_url);
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: ArborExplorer-App-*
+          path: packages
+          github-token: ${{ github.token }}
+          run-id: ${{ steps.source.outputs.run_id }}
+      - name: Give downloads stable platform names
+        run: |
+          python3 - <<'PY'
+          from pathlib import Path
+          import shutil
+          output = Path('downloads')
+          output.mkdir()
+          targets = {
+              'windows-x64': ('*.zip', 'ArborExplorer-windows-x64.zip'),
+              'macos-arm64': ('*.dmg', 'ArborExplorer-macos-arm64.dmg'),
+              'macos-x64': ('*.dmg', 'ArborExplorer-macos-x64.dmg'),
+              'linux-x64': ('*.AppImage', 'ArborExplorer-linux-x64.AppImage'),
+              'linux-arm64': ('*.AppImage', 'ArborExplorer-linux-arm64.AppImage'),
+          }
+          for platform, (pattern, name) in targets.items():
+              matches = list((Path('packages') / f'ArborExplorer-App-{platform}').rglob(pattern))
+              if len(matches) != 1:
+                  raise SystemExit(f'Expected one application for {platform}, found {len(matches)}')
+              shutil.copyfile(matches[0], output / name)
+          PY
+      - name: Publish permanent download links
+        uses: actions/github-script@v7
+        env:
+          SOURCE_SHA: ${{ steps.source.outputs.sha }}
+          SOURCE_URL: ${{ steps.source.outputs.url }}
+        with:
+          script: |
+            const fs = require('node:fs/promises');
+            const repo = context.repo;
+            const tag = 'desktop-latest';
+            const sha = process.env.SOURCE_SHA;
+            try {
+              await github.rest.git.getRef({ ...repo, ref: `tags/${tag}` });
+              await github.rest.git.updateRef({ ...repo, ref: `tags/${tag}`, sha, force: true });
+            } catch (error) {
+              if (error.status !== 404) throw error;
+              await github.rest.git.createRef({ ...repo, ref: `refs/tags/${tag}`, sha });
+            }
+            const details = {
+              ...repo, tag_name: tag, target_commitish: sha,
+              name: 'ArborExplorer desktop applications',
+              body: `Latest tested desktop applications. These download links stay the same as builds are updated.\n\n[Build and tests](${process.env.SOURCE_URL}) · Source: ${sha}`,
+              draft: false, prerelease: false,
+            };
+            let release;
+            try {
+              const existing = await github.rest.repos.getReleaseByTag({ ...repo, tag });
+              const updated = await github.rest.repos.updateRelease({ ...details, release_id: existing.data.id });
+              release = updated.data;
+            } catch (error) {
+              if (error.status !== 404) throw error;
+              release = (await github.rest.repos.createRelease(details)).data;
+            }
+            const assets = await github.paginate(github.rest.repos.listReleaseAssets, { ...repo, release_id: release.id });
+            for (const name of (await fs.readdir('downloads')).sort()) {
+              const previous = assets.find(asset => asset.name === name);
+              if (previous) await github.rest.repos.deleteReleaseAsset({ ...repo, asset_id: previous.id });
+              const data = await fs.readFile(`downloads/${name}`);
+              await github.rest.repos.uploadReleaseAsset({ ...repo, release_id: release.id, name, data });
+            }
+            core.notice(`Desktop downloads published: ${release.html_url}`);
