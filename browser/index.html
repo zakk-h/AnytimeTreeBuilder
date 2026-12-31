@@ -1,0 +1,20 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>ArborExplorer · Browser edition</title>
+<style>
+  body { margin:0; min-height:100vh; display:grid; place-items:center; background:#f3f6fa; color:#243349; font:17px/1.6 system-ui,sans-serif; }
+  main { max-width:540px; margin:24px; padding:36px; border:1px solid #dce4ed; border-radius:16px; background:white; box-shadow:0 12px 40px #2433490c; }
+  h1 { margin:0 0 8px; font-size:30px; } p { margin:12px 0; } small { color:#56677c; }
+  #status { padding:14px 18px; background:#edf3fa; border-radius:8px; } a { color:#2e6199; }
+</style>
+<main>
+  <h1>ArborExplorer</h1>
+  <p>Build and explore decision trees in your browser.</p>
+  <p>Your datasets and calculations stay on this computer. No installation or account is needed.</p>
+  <p id="status" role="status" aria-live="polite">Preparing local training…</p>
+  <small>Use a current version of Chrome, Edge, Firefox or Safari.</small>
+</main>
+<script src="./start.js"></script>
+</html>

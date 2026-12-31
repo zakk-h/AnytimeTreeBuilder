@@ -2055,7 +2055,11 @@ private:
     }
 
     static double current_memory_mb_() {
-    #if defined(_WIN32)
+    #if defined(__EMSCRIPTEN__)
+        // Browser builds have no /proc. Count live allocator bytes rather than
+        // reserved WebAssembly pages, which do not shrink after a run ends.
+        return static_cast<double>(mallinfo().uordblks) / (1024.0 * 1024.0);
+    #elif defined(_WIN32)
         PROCESS_MEMORY_COUNTERS_EX counters;
         std::memset(&counters, 0, sizeof(counters));
         counters.cb = sizeof(counters);

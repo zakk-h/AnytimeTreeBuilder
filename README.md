@@ -4,6 +4,10 @@ Build decision trees interactively while [ArborEnum](https://github.com/zakk-h/A
 
 ## Download
 
+For an installation-free website that runs training locally in each visitor's
+browser, see the [browser edition](browser/README.md). It needs no unsigned
+executable or developer signing certificate; the host only serves static files.
+
 Open the latest successful [Desktop applications build](https://github.com/zakk-h/AnytimeTreeBuilder/actions/workflows/desktop.yml) and download an **ArborExplorer-App-…** artifact for your system. Extract the download, then:
 
 | System | Open |

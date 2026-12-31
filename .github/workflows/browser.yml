@@ -1,0 +1,72 @@
+name: Browser edition
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+    inputs:
+      publish:
+        description: Publish the tested static browser edition to GitHub Pages
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: npm
+          cache-dependency-path: |
+            InteractiveTreeBuilder/package-lock.json
+            browser/package-lock.json
+      - uses: mymindstorm/setup-emsdk@v14
+        with:
+          version: '4.0.23'
+          actions-cache-folder: emsdk-cache
+      - name: Build both local browser engines and the static site
+        run: node scripts/build-browser.mjs
+        env:
+          BUILD_JOBS: '2'
+      - run: npm ci
+        working-directory: browser
+      - run: npx playwright install --with-deps chromium firefox
+        working-directory: browser
+      - name: Test static hosting, local computation and offline startup
+        run: npm test
+        working-directory: browser
+      - name: Test the 4 GB compatibility engine
+        run: npm test
+        working-directory: browser
+        env:
+          BROWSER_MEMORY: '32'
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ArborExplorer-browser
+          path: dist/ArborExplorer-browser.zip
+          retention-days: 90
+      - uses: actions/upload-pages-artifact@v3
+        if: github.event_name == 'workflow_dispatch' && inputs.publish && github.ref == 'refs/heads/main'
+        with:
+          path: dist/browser
+
+  deploy:
+    if: github.event_name == 'workflow_dispatch' && inputs.publish && github.ref == 'refs/heads/main'
+    needs: build
+    runs-on: ubuntu-24.04
+    permissions:
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - uses: actions/deploy-pages@v4
+        id: deployment

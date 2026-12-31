@@ -1,4 +1,5 @@
 import { readNativeResponse } from './nativeResponse';
+import { trainingFetch } from './trainingTransport';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { Play, RefreshCw, Square, X, Table2 } from 'lucide-react';
 import type { ArborEnumBuilderMeta } from './arborenumPayload';
@@ -16,7 +17,7 @@ export type Status = {
 const finished = (s: Status) => ['finished', 'stopped', 'failed'].includes(s.phase);
 
 async function api<T>(path: string, body?: unknown, signal?: AbortSignal): Promise<T | null> {
-  const response = await fetch(path, { signal, ...(body === undefined ? {} : { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) }) });
+  const response = await trainingFetch(path, { signal, ...(body === undefined ? {} : { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) }) });
   if (response.status === 204) return null;
   const result = await readNativeResponse(response, path.split('?')[0]);
   if (!response.ok) throw new Error(result.error ?? `Native service returned ${response.status}.`);
@@ -97,13 +98,13 @@ export function LiveEnumerationPanel({ onReady, onConnect, onPrepare, onRefresh,
           if (current.error) setError(current.error);
         }
       } catch (e) {
-        if (!disposed && sessionRef.current) { setError(e instanceof Error ? e.message : 'Lost connection to the native service.'); }
+        if (!disposed && (sessionRef.current || import.meta.env?.VITE_BROWSER_ENGINE === '1')) { setError(e instanceof Error ? e.message : 'Lost connection to the native service.'); }
       } finally { if (!disposed && discovered) timer = setTimeout(poll, 500); }
     };
     void poll();
     return () => { disposed = true; clearTimeout(timer); controller.abort(); };
   }, []);
-  if (!available) return null;
+  if (!available) return error ? <p className="upload-error live-error" role="alert">{error}</p> : null;
   const running = status && !finished(status);
   const launch = async () => {
     if (!rows) return;
