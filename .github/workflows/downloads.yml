@@ -95,7 +95,11 @@ jobs:
             let release;
             try {
               const existing = await github.rest.repos.getReleaseByTag({ ...repo, tag });
-              const updated = await github.rest.repos.updateRelease({ ...details, release_id: existing.data.id });
+              const updated = await github.rest.repos.updateRelease({
+                ...repo, release_id: existing.data.id,
+                name: details.name, body: details.body,
+                draft: false, prerelease: false,
+              });
               release = updated.data;
             } catch (error) {
               if (error.status !== 404) throw error;
